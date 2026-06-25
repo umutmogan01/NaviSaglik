@@ -1,0 +1,1818 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="NaviSağlık - Hastane içi akıllı navigasyon sistemi. Harita üzerinde adım adım yol tarifi alın.">
+    <title>NaviSağlık - Hastane İçi Navigasyon</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        /* ===== DESIGN TOKENS ===== */
+        :root {
+            --primary: #4f46e5;
+            --primary-dark: #4338ca;
+            --primary-light: #818cf8;
+            --primary-glow: rgba(79, 70, 229, 0.35);
+            --accent: #f59e0b;
+            --accent-light: #fbbf24;
+            --success: #10b981;
+            --success-light: #34d399;
+            --warning: #f97316;
+            --danger: #ef4444;
+            --bg: #f0f2f7;
+            --card: #ffffff;
+            --text: #1e293b;
+            --text-muted: #64748b;
+            --text-light: #94a3b8;
+            --border: #e2e8f0;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.04);
+            --shadow-md: 0 4px 14px rgba(0,0,0,0.07);
+            --shadow-lg: 0 12px 32px rgba(0,0,0,0.1);
+            --shadow-xl: 0 20px 50px rgba(0,0,0,0.18);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-xl: 24px;
+            --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* ===== RESET & BASE ===== */
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ===== RESPONSIVE CONTAINER ===== */
+        .app-container {
+            width: 100%;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* ===== HEADER ===== */
+        .app-header {
+            background: linear-gradient(135deg, #4f46e5 0%, #6d28d9 50%, #7c3aed 100%);
+            color: white;
+            padding: 20px 16px 16px;
+            position: relative;
+            overflow: hidden;
+            flex-shrink: 0;
+            transition: padding 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 20;
+        }
+        .app-header.collapsed {
+            padding: 12px 16px 10px;
+        }
+        .app-header::before {
+            content: '';
+            position: absolute;
+            top: -60%;
+            right: -25%;
+            width: 280px;
+            height: 280px;
+            background: radial-gradient(circle, rgba(255,255,255,0.07) 0%, transparent 70%);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .app-header::after {
+            content: '';
+            position: absolute;
+            bottom: -50%;
+            left: -15%;
+            width: 220px;
+            height: 220px;
+            background: radial-gradient(circle, rgba(255,255,255,0.04) 0%, transparent 70%);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .header-inner {
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .header-top {
+            display: flex;
+            align-items: center;
+            margin-bottom: 14px;
+            position: relative;
+            z-index: 1;
+        }
+        .app-logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .logo-icon {
+            width: 42px;
+            height: 42px;
+            background: rgba(255,255,255,0.15);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .app-title {
+            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+        }
+        .app-subtitle {
+            font-size: 10px;
+            opacity: 0.6;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-top: 1px;
+        }
+
+        .header-controls {
+            position: relative;
+            z-index: 1;
+            max-height: 500px;
+            overflow: hidden;
+            transition: max-height 0.45s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.35s ease, margin 0.4s ease;
+            opacity: 1;
+        }
+        .header-controls.collapsed {
+            max-height: 0;
+            opacity: 0;
+            margin: 0;
+            pointer-events: none;
+        }
+
+        .header-controls-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 8px;
+        }
+
+        /* Collapsed summary bar */
+        .nav-summary-bar {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            position: relative;
+            z-index: 1;
+            animation: fadeSlideIn 0.35s ease-out;
+        }
+        .nav-summary-bar.visible {
+            display: flex;
+        }
+        .nav-summary-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            color: rgba(255,255,255,0.9);
+            flex: 1;
+            min-width: 0;
+        }
+        .nav-summary-info .route-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: rgba(255,255,255,0.15);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .btn-change-route {
+            background: rgba(255,255,255,0.18);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.2);
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            font-family: var(--font);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .btn-change-route:hover {
+            background: rgba(255,255,255,0.28);
+            transform: translateY(-1px);
+        }
+        .btn-change-route:active {
+            transform: translateY(0) scale(0.97);
+        }
+
+        .input-group { margin-bottom: 0; }
+        .input-group label {
+            font-size: 10px;
+            color: rgba(255,255,255,0.6);
+            margin-bottom: 4px;
+            display: block;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+        }
+
+        .select-wrapper { position: relative; }
+        .select-wrapper::after {
+            content: '▾';
+            position: absolute;
+            right: 13px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-light);
+            font-size: 13px;
+            pointer-events: none;
+        }
+
+        select {
+            width: 100%;
+            padding: 10px 32px 10px 13px;
+            font-size: 13px;
+            font-weight: 600;
+            font-family: var(--font);
+            border: 2px solid transparent;
+            border-radius: var(--radius-sm);
+            background: rgba(255,255,255,0.95);
+            color: var(--text);
+            outline: none;
+            appearance: none;
+            -webkit-appearance: none;
+            cursor: pointer;
+            transition: border-color var(--transition), box-shadow var(--transition);
+        }
+        select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+        }
+
+        .btn-route {
+            width: 100%;
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%);
+            color: #451a03;
+            border: none;
+            padding: 12px;
+            border-radius: var(--radius-sm);
+            font-size: 14px;
+            font-weight: 800;
+            font-family: var(--font);
+            cursor: pointer;
+            margin-top: 3px;
+            box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35);
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            letter-spacing: 0.3px;
+            position: relative;
+            z-index: 1;
+        }
+        .btn-route:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 22px rgba(245, 158, 11, 0.45);
+        }
+        .btn-route:active { transform: translateY(0) scale(0.98); }
+
+        /* ===== APP BODY ===== */
+        .app-body {
+            padding: 14px;
+            padding-bottom: 80px;
+            flex: 1;
+            overflow-y: auto;
+            scroll-behavior: smooth;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+        }
+        .app-body::-webkit-scrollbar { width: 3px; }
+        .app-body::-webkit-scrollbar-track { background: transparent; }
+        .app-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+        /* Desktop layout: map + instructions side by side */
+        .content-layout {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .map-column {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .info-column {
+            flex: 1;
+            min-width: 0;
+        }
+
+        /* ===== FLOOR CONTROLS ===== */
+        .floor-controls {
+            display: flex;
+            background: var(--card);
+            border-radius: var(--radius-md);
+            padding: 4px;
+            margin-bottom: 12px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+        }
+        .floor-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            padding: 9px 0;
+            font-size: 12px;
+            font-weight: 700;
+            font-family: var(--font);
+            color: var(--text-muted);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+        }
+        .floor-btn:hover:not(.active) {
+            color: var(--text);
+            background: rgba(79, 70, 229, 0.04);
+        }
+        .floor-btn.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 2px 10px var(--primary-glow);
+        }
+
+        /* ===== MAP CARD ===== */
+        .map-card {
+            background: var(--card);
+            border-radius: var(--radius-lg);
+            padding: 12px 12px 10px;
+            box-shadow: var(--shadow-md);
+            margin-bottom: 12px;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        .map-floor-title {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .map-floor-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--primary);
+            animation: pulse 2s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.7); }
+        }
+        canvas {
+            width: 100%;
+            height: auto;
+            border-radius: 6px;
+            display: block;
+        }
+
+        /* ===== ROUTE INFO ===== */
+        .route-info {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+            animation: fadeSlideIn 0.4s ease-out;
+        }
+        .route-info-item {
+            flex: 1;
+            background: var(--card);
+            border-radius: var(--radius-md);
+            padding: 10px 8px;
+            text-align: center;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+            transition: transform var(--transition);
+        }
+        .route-info-item:hover { transform: translateY(-2px); }
+        .route-info-value {
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--primary);
+            line-height: 1.2;
+        }
+        .route-info-label {
+            font-size: 10px;
+            color: var(--text-muted);
+            font-weight: 600;
+            margin-top: 2px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        /* ===== NAV STEP CARD ===== */
+        .nav-step-card {
+            background: var(--card);
+            padding: 16px;
+            border-radius: var(--radius-lg);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: var(--shadow-md);
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text);
+            border-left: 5px solid var(--primary);
+            margin-bottom: 10px;
+            min-height: 56px;
+            animation: fadeSlideIn 0.35s ease-out;
+            border: 1px solid var(--border);
+            border-left: 5px solid var(--primary);
+            line-height: 1.5;
+        }
+        .nav-step-card.step-success {
+            border-left-color: var(--success);
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+            border-color: #a7f3d0;
+            border-left-color: var(--success);
+        }
+        .nav-step-card.step-warning {
+            border-left-color: var(--warning);
+            background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+            border-color: #fed7aa;
+            border-left-color: var(--warning);
+        }
+        .nav-step-card.welcome-card {
+            background: linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%);
+            border-color: #c4b5fd;
+            border-left-color: #8b5cf6;
+        }
+
+        @keyframes fadeSlideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .step-icon {
+            font-size: 24px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 42px;
+            height: 42px;
+            background: rgba(79, 70, 229, 0.07);
+            border-radius: var(--radius-sm);
+        }
+        .step-success .step-icon { background: rgba(16, 185, 129, 0.1); }
+        .step-warning .step-icon { background: rgba(249, 115, 22, 0.1); }
+        .welcome-card .step-icon { background: rgba(139, 92, 246, 0.12); }
+        .step-content { line-height: 1.5; font-size: 13.5px; }
+
+        /* ===== NAV ACTIONS ===== */
+        .nav-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--card);
+            padding: 8px 10px;
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+            margin-bottom: 10px;
+        }
+        .nav-btn {
+            background: #f1f5f9;
+            border: 1px solid var(--border);
+            padding: 9px 14px;
+            border-radius: var(--radius-sm);
+            font-weight: 700;
+            font-family: var(--font);
+            font-size: 12px;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .nav-btn:not(:disabled):hover {
+            background: var(--border);
+            color: var(--text);
+            transform: translateY(-1px);
+        }
+        .nav-btn:not(:disabled):active { transform: translateY(0); }
+        .nav-btn.next-btn {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        .nav-btn.next-btn:not(:disabled):hover { background: var(--primary-dark); }
+        .nav-btn.finish-btn {
+            background: var(--success);
+            color: white;
+            border-color: var(--success);
+        }
+        .nav-btn.finish-btn:not(:disabled):hover { background: #059669; }
+        .nav-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+        .step-dots {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-light);
+            white-space: nowrap;
+        }
+
+
+        /* ===================================================================
+           RESPONSIVE MEDIA QUERIES
+           =================================================================== */
+
+        /* --- MOBILE (≤ 480px) --- */
+        @media (max-width: 480px) {
+            .app-header {
+                padding: 16px 12px 14px;
+            }
+            .app-header.collapsed {
+                padding: 10px 12px 8px;
+            }
+            .logo-icon {
+                width: 36px;
+                height: 36px;
+                font-size: 18px;
+            }
+            .app-title {
+                font-size: 18px;
+            }
+            .app-subtitle {
+                font-size: 9px;
+            }
+            .header-top {
+                margin-bottom: 10px;
+            }
+            select {
+                padding: 9px 28px 9px 10px;
+                font-size: 12px;
+            }
+            .btn-route {
+                padding: 10px;
+                font-size: 13px;
+            }
+            .app-body {
+                padding: 10px 10px 14px;
+            }
+            .floor-btn {
+                padding: 8px 0;
+                font-size: 11px;
+            }
+            .nav-step-card {
+                padding: 12px;
+                gap: 10px;
+                font-size: 13px;
+            }
+            .step-icon {
+                width: 36px;
+                height: 36px;
+                font-size: 20px;
+            }
+            .step-content {
+                font-size: 12.5px;
+            }
+            .nav-btn {
+                padding: 8px 10px;
+                font-size: 11px;
+            }
+            .route-info-value {
+                font-size: 16px;
+            }
+            .nav-summary-info .route-badge {
+                font-size: 10px;
+                padding: 4px 8px;
+            }
+            .btn-change-route {
+                font-size: 10px;
+                padding: 5px 10px;
+            }
+        }
+
+        /* --- TABLET (481 - 1024px) --- */
+        @media (min-width: 481px) and (max-width: 1024px) {
+            .app-header {
+                padding: 20px 24px 18px;
+            }
+            .app-header.collapsed {
+                padding: 14px 24px 10px;
+            }
+            .app-body {
+                padding: 18px 24px 20px;
+            }
+            .header-controls-grid {
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+            .header-controls-grid .input-group:first-child {
+                grid-column: 1 / -1;
+            }
+            .header-controls-grid .btn-route-wrapper {
+                grid-column: 1 / -1;
+            }
+            .route-info-value {
+                font-size: 20px;
+            }
+            .nav-step-card {
+                padding: 18px;
+            }
+            .step-content {
+                font-size: 14px;
+            }
+        }
+
+        /* --- DESKTOP (≥ 1025px) --- */
+        @media (min-width: 1025px) {
+            .app-header {
+                padding: 20px 32px 18px;
+            }
+            .app-header.collapsed {
+                padding: 14px 32px 10px;
+            }
+            .app-body {
+                padding: 20px 32px 28px;
+            }
+            .header-controls-grid {
+                grid-template-columns: 1fr 1fr 1fr auto;
+                gap: 12px;
+                align-items: end;
+            }
+            .header-controls-grid .btn-route-wrapper {
+                grid-column: auto;
+            }
+            .content-layout {
+                flex-direction: row;
+                gap: 20px;
+                align-items: flex-start;
+            }
+            .map-column {
+                flex: 1.2;
+                position: sticky;
+                top: 20px;
+            }
+            .info-column {
+                flex: 0.8;
+            }
+            .floor-btn {
+                padding: 11px 0;
+                font-size: 13px;
+            }
+            .nav-step-card {
+                padding: 18px 20px;
+            }
+            .step-content {
+                font-size: 14.5px;
+            }
+            .route-info-value {
+                font-size: 22px;
+            }
+            .route-info-label {
+                font-size: 11px;
+            }
+            .nav-btn {
+                padding: 10px 18px;
+                font-size: 13px;
+            }
+        }
+
+
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+
+        <!-- HEADER -->
+        <header class="app-header">
+            <div class="header-inner">
+                <div class="header-top">
+                    <div class="app-logo">
+                        <div class="logo-icon">🏥</div>
+                        <div>
+                            <div class="app-title">NaviSağlık</div>
+                            <div class="app-subtitle">Hastane İçi Navigasyon</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="nav-summary-bar" id="navSummaryBar">
+                    <div class="nav-summary-info">
+                        <span class="route-badge" id="routeSummaryText">🧭 Navigasyon aktif</span>
+                    </div>
+                    <button class="btn-change-route" onclick="toggleHeaderControls()">✏️ Rota Değiştir</button>
+                </div>
+
+                <div class="header-controls" id="headerControls">
+                    <div class="header-controls-grid">
+                        <div class="input-group">
+                            <label for="userProfile">Kullanıcı Durumu</label>
+                            <div class="select-wrapper">
+                                <select id="userProfile" aria-label="Kullanıcı profili seçin">
+                                    <option value="standart">🚶‍♂️ Normal (Merdiven)</option>
+                                    <option value="engelli">♿ Engelli / Yaşlı (Asansör)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <label for="startPoint">Şu an neredesiniz?</label>
+                            <div class="select-wrapper">
+                                <select id="startPoint" aria-label="Başlangıç noktası seçin"></select>
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <label for="endPoint">Nereye gideceksiniz?</label>
+                            <div class="select-wrapper">
+                                <select id="endPoint" aria-label="Hedef noktası seçin"></select>
+                            </div>
+                        </div>
+                        <div class="btn-route-wrapper">
+                            <button class="btn-route" id="btnRoute" onclick="calculateRoute()" aria-label="Navigasyonu başlat">
+                                <span>🧭</span> Navigasyonu Başlat
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- BODY -->
+        <main class="app-body" role="main">
+            <div class="content-layout">
+                <div class="map-column">
+                    <div class="floor-controls" role="tablist" aria-label="Kat seçimi">
+                        <button class="floor-btn" id="btn-1" onclick="manualChangeFloor(-1)" role="tab" aria-selected="false">-1. Kat</button>
+                        <button class="floor-btn active" id="btn0" onclick="manualChangeFloor(0)" role="tab" aria-selected="true">Zemin Kat</button>
+                        <button class="floor-btn" id="btn1" onclick="manualChangeFloor(1)" role="tab" aria-selected="false">1. Kat</button>
+                    </div>
+
+                    <div class="map-card">
+                        <div class="map-floor-title">
+                            <div class="map-floor-dot"></div>
+                            <span id="floorTitle">Zemin Kat Planı</span>
+                        </div>
+                        <canvas id="hospitalMap" width="410" height="380"></canvas>
+                    </div>
+                </div>
+
+                <div class="info-column">
+                    <div id="routeInfoBox"></div>
+
+                    <div id="instructionBox" aria-live="polite">
+                        <div class="nav-step-card welcome-card">
+                            <div class="step-icon">👋</div>
+                            <div class="step-content">Yol tarifi almak için yukarıdan hedefinizi seçip <b>Navigasyonu Başlat</b> butonuna basın.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+    </div>
+
+    <script>
+        // ===================================================================
+        //  CONSTANTS & CONFIGURATION
+        // ===================================================================
+        const PIXEL_TO_METER = 0.12;
+        const WALK_SPEED_NORMAL = 1.2;   // m/s
+        const WALK_SPEED_DISABLED = 0.8;  // m/s
+        const STAIR_TIME = 30;            // saniye
+        const ELEVATOR_TIME = 45;         // saniye (bekleme dahil)
+        const MAIN_CORRIDOR_X = 250;
+
+        const FLOOR_TITLES = {
+            '-1': '-1. Kat (Bodrum) Planı',
+            '0':  'Zemin Kat Planı',
+            '1':  '1. Kat Planı'
+        };
+
+        // ===================================================================
+        //  LOCATIONS DATA
+        // ===================================================================
+        const locations = {
+            // — Zemin Kat (f: 0) —
+            "giris":         { f: 0, dx: 300, dy: 75,  cx: 250, cy: 75,  name: "Giriş" },
+            "resepsiyon":    { f: 0, dx: 300, dy: 25,  cx: 250, cy: 25,  name: "Resepsiyon" },
+            "cikis":         { f: 0, dx: 300, dy: 125, cx: 250, cy: 125, name: "Çıkış" },
+            "uroloji":       { f: 0, dx: 50,  dy: 70,  cx: 50,  cy: 100, name: "Üroloji" },
+            "dermatoloji":   { f: 0, dx: 150, dy: 70,  cx: 150, cy: 100, name: "Dermatoloji" },
+            "kardiyoloji":   { f: 0, dx: 50,  dy: 130, cx: 50,  cy: 100, name: "Kardiyoloji" },
+            "noroloji":      { f: 0, dx: 150, dy: 130, cx: 150, cy: 100, name: "Nöroloji" },
+            "endokrin":      { f: 0, dx: 50,  dy: 250, cx: 50,  cy: 280, name: "Endokrin" },
+            "genel_cerrahi": { f: 0, dx: 150, dy: 250, cx: 150, cy: 280, name: "Genel Cerrahi" },
+            "kan_alma":      { f: 0, dx: 50,  dy: 310, cx: 50,  cy: 280, name: "Kan Alma" },
+            "kafeterya":     { f: 0, dx: 150, dy: 310, cx: 150, cy: 280, name: "Kafeterya" },
+            "wc_0":          { f: 0, dx: 300, dy: 280, cx: 250, cy: 280, name: "WC" },
+
+            // — 1. Kat (f: 1) —
+            "oda101":        { f: 1, dx: 50,  dy: 70,  cx: 50,  cy: 100, name: "Oda 101" },
+            "oda102":        { f: 1, dx: 150, dy: 70,  cx: 150, cy: 100, name: "Oda 102" },
+            "oda103":        { f: 1, dx: 50,  dy: 130, cx: 50,  cy: 100, name: "Oda 103" },
+            "oda104":        { f: 1, dx: 150, dy: 130, cx: 150, cy: 100, name: "Oda 104" },
+            "oda105":        { f: 1, dx: 50,  dy: 250, cx: 50,  cy: 280, name: "Oda 105" },
+            "oda106":        { f: 1, dx: 150, dy: 250, cx: 150, cy: 280, name: "Oda 106" },
+            "yogun_bakim":   { f: 1, dx: 50,  dy: 310, cx: 50,  cy: 280, name: "Yoğun Bakım" },
+            "ameliyathane":  { f: 1, dx: 150, dy: 310, cx: 150, cy: 280, name: "Ameliyathane" },
+            "hemsire":       { f: 1, dx: 300, dy: 25,  cx: 250, cy: 25,  name: "Hemşire Odası" },
+            "doktor":        { f: 1, dx: 300, dy: 75,  cx: 250, cy: 75,  name: "Doktor Odası" },
+            "bekleme":       { f: 1, dx: 300, dy: 125, cx: 250, cy: 125, name: "Bekleme Alanı" },
+            "wc_1":          { f: 1, dx: 300, dy: 280, cx: 250, cy: 280, name: "WC" },
+
+            // — -1. Kat (f: -1) —
+            "radyoloji":     { f: -1, dx: 50,  dy: 70,  cx: 50,  cy: 100, name: "Radyoloji" },
+            "mr":            { f: -1, dx: 150, dy: 70,  cx: 150, cy: 100, name: "MR" },
+            "tomografi":     { f: -1, dx: 50,  dy: 130, cx: 50,  cy: 100, name: "Tomografi" },
+            "ultrason":      { f: -1, dx: 150, dy: 130, cx: 150, cy: 100, name: "Ultrason" },
+            "lab":           { f: -1, dx: 100, dy: 250, cx: 100, cy: 280, name: "Merkez Lab." },
+            "morg":          { f: -1, dx: 50,  dy: 310, cx: 50,  cy: 280, name: "Morg" },
+            "depo":          { f: -1, dx: 150, dy: 310, cx: 150, cy: 280, name: "Depo" },
+            "teknik":        { f: -1, dx: 300, dy: 25,  cx: 250, cy: 25,  name: "Teknik Servis" },
+            "arsiv":         { f: -1, dx: 300, dy: 75,  cx: 250, cy: 75,  name: "Arşiv" },
+            "guvenlik":      { f: -1, dx: 300, dy: 125, cx: 250, cy: 125, name: "Güvenlik" },
+            "wc_eksi1":      { f: -1, dx: 300, dy: 280, cx: 250, cy: 280, name: "WC" },
+
+            // — Portal düğümleri (gizli) —
+            "merdiven":      { hidden: true, dx: 300, dy: 200, cx: 250, cy: 200, name: "Merdiven" },
+            "asansor":       { hidden: true, dx: 300, dy: 345, cx: 250, cy: 345, name: "Asansör" }
+        };
+
+        // ===================================================================
+        //  STATE
+        // ===================================================================
+        const canvas = document.getElementById('hospitalMap');
+        const ctx = canvas.getContext('2d');
+        let currentFloor = 0;
+        let activeRoute = null;
+        let navigationSteps = [];
+        let currentStepIndex = 0;
+        let dpr = 1;
+        let positionAnimFrame = null;  // for pulsing position marker
+
+        // ===================================================================
+        //  HI-DPI CANVAS
+        // ===================================================================
+        function setupHiDPI() {
+            dpr = window.devicePixelRatio || 1;
+            canvas.width = 410 * dpr;
+            canvas.height = 380 * dpr;
+            canvas.style.width = '100%';
+            canvas.style.height = 'auto';
+        }
+
+        // ===================================================================
+        //  DROPDOWN POPULATION
+        // ===================================================================
+        function populateDropdowns() {
+            const startSel = document.getElementById("startPoint");
+            const endSel = document.getElementById("endPoint");
+            const floorGroups = { 1: "🔼 1. Kat", 0: "🏠 Zemin Kat", "-1": "🔽 -1. Kat" };
+
+            Object.keys(floorGroups).forEach(f => {
+                let g1 = document.createElement("optgroup"); g1.label = floorGroups[f];
+                let g2 = document.createElement("optgroup"); g2.label = floorGroups[f];
+                for (let key in locations) {
+                    if (locations[key].f == f && !locations[key].hidden) {
+                        g1.innerHTML += `<option value="${key}">${locations[key].name}</option>`;
+                        g2.innerHTML += `<option value="${key}">${locations[key].name}</option>`;
+                    }
+                }
+                startSel.appendChild(g1);
+                endSel.appendChild(g2);
+            });
+            endSel.selectedIndex = 10;
+        }
+
+        // ===================================================================
+        //  FLOOR CHANGE
+        // ===================================================================
+        function changeFloor(floorNumber) {
+            currentFloor = floorNumber;
+            document.querySelectorAll('.floor-btn').forEach(btn => {
+                btn.classList.remove('active');
+                btn.setAttribute('aria-selected', 'false');
+            });
+            const activeBtn = document.getElementById('btn' + floorNumber);
+            activeBtn.classList.add('active');
+            activeBtn.setAttribute('aria-selected', 'true');
+            document.getElementById('floorTitle').textContent = FLOOR_TITLES[floorNumber];
+            drawMap();
+        }
+
+        function manualChangeFloor(floorNumber) {
+            changeFloor(floorNumber);
+        }
+
+        // ===================================================================
+        //  PATH CALCULATION
+        // ===================================================================
+        function getPath(s, e) {
+            let path = [];
+            path.push([s.dx, s.dy]);
+            path.push([s.cx, s.cy]);
+            if (s.cy !== e.cy) {
+                path.push([MAIN_CORRIDOR_X, s.cy]);
+                path.push([MAIN_CORRIDOR_X, e.cy]);
+            }
+            path.push([e.cx, e.cy]);
+            path.push([e.dx, e.dy]);
+            return path;
+        }
+
+        // ===================================================================
+        //  DISTANCE & TIME
+        // ===================================================================
+        function calculatePathLength(path) {
+            let total = 0;
+            for (let i = 0; i < path.length - 1; i++) {
+                const dx = path[i + 1][0] - path[i][0];
+                const dy = path[i + 1][1] - path[i][1];
+                total += Math.sqrt(dx * dx + dy * dy);
+            }
+            return total;
+        }
+
+        function getRouteStats(route, profile) {
+            let totalPx = 0;
+            if (route.type === 'single') {
+                totalPx = calculatePathLength(route.path);
+            } else {
+                totalPx = calculatePathLength(route.path1) + calculatePathLength(route.path2);
+            }
+            const distanceM = Math.round(totalPx * PIXEL_TO_METER);
+            const speed = profile === 'engelli' ? WALK_SPEED_DISABLED : WALK_SPEED_NORMAL;
+            let timeSec = distanceM / speed;
+            if (route.type === 'multi') {
+                timeSec += profile === 'engelli' ? ELEVATOR_TIME : STAIR_TIME;
+            }
+            return { distance: distanceM, time: Math.max(1, Math.ceil(timeSec / 60)) };
+        }
+
+        // ===================================================================
+        //  NAVIGATION STEPS
+        // ===================================================================
+        function getCorridorName(x, y) {
+            if (x >= 200 && x <= 300) return 'ana koridor';
+            if (y >= 70 && y <= 130) return '1. koridor';
+            if (y >= 250 && y <= 310) return '2. koridor';
+            return 'koridor';
+        }
+
+        function buildNavigationSteps(route, profile, startNode, endNode) {
+            navigationSteps = [];
+            let prevDir = '';
+
+            function getDir(p1, p2) {
+                const dx = p2[0] - p1[0], dy = p2[1] - p1[1];
+                if (dx === 0 && dy === 0) return '';
+                if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'E' : 'W';
+                return dy > 0 ? 'S' : 'N';
+            }
+
+            function getTurn(prev, cur) {
+                if (!prev) return null;
+                const rightTurns = ['NE', 'SW', 'ES', 'WN'];
+                const leftTurns = ['NW', 'SE', 'EN', 'WS'];
+                if (rightTurns.includes(prev + cur)) return 'right';
+                if (leftTurns.includes(prev + cur)) return 'left';
+                return null;
+            }
+
+            function parsePath(path, isEndPart, isContinuation, floorId) {
+                const segments = [];
+                for (let i = 0; i < path.length - 1; i++) {
+                    const p1 = path[i], p2 = path[i + 1];
+                    const dist = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+                    if (dist < 1) continue;
+                    segments.push({ from: p1, to: p2, dist, distM: Math.round(dist * PIXEL_TO_METER), dir: getDir(p1, p2) });
+                }
+
+                for (let si = 0; si < segments.length; si++) {
+                    const seg = segments[si];
+                    const isFirst = si === 0;
+                    const isLast = si === segments.length - 1;
+                    const nextSeg = segments[si + 1] || null;
+                    const turn = getTurn(prevDir, seg.dir);
+
+                    // === FIRST SEGMENT: leaving start room ===
+                    if (isFirst && !isContinuation) {
+                        const corridorName = getCorridorName(seg.to[0], seg.to[1]);
+                        navigationSteps.push({
+                            floor: floorId,
+                            pos: seg.from,
+                            text: `<b>${startNode.name}</b> konumundan çıkıp <b>${corridorName}</b>a yönelin.`,
+                            icon: '🚶', theme: 'normal'
+                        });
+                        prevDir = seg.dir;
+                        continue;
+                    }
+
+                    // === LAST SEGMENT: arriving at destination ===
+                    if (isLast && isEndPart) {
+                        let turnPrefix = '';
+                        if (turn === 'right') turnPrefix = 'Sağa dönün. ';
+                        else if (turn === 'left') turnPrefix = 'Sola dönün. ';
+
+                        const side = turn === 'right' ? 'sağınızda' : (turn === 'left' ? 'solunuzda' : 'önünüzde');
+                        navigationSteps.push({
+                            floor: floorId,
+                            pos: seg.to,
+                            text: `${turnPrefix}<b>${endNode.name}</b> ~${seg.distM}m sonra ${side} kalacak.`,
+                            icon: '🎯', theme: 'success'
+                        });
+                        prevDir = seg.dir;
+                        continue;
+                    }
+
+                    // === FIRST SEGMENT after floor change ===
+                    if (isFirst && isContinuation) {
+                        const corridorName = getCorridorName(seg.to[0], seg.to[1]);
+                        if (nextSeg) {
+                            const nextTurn = getTurn(seg.dir, nextSeg.dir);
+                            if (nextTurn) {
+                                const turnDir = nextTurn === 'right' ? 'sağa' : 'sola';
+                                navigationSteps.push({
+                                    floor: floorId,
+                                    pos: seg.from,
+                                    text: `${corridorName.charAt(0).toUpperCase() + corridorName.slice(1)}da <b>~${seg.distM}m</b> düz ilerleyin, sonra <b>${turnDir} dönün</b>.`,
+                                    icon: '⬆️', theme: 'normal'
+                                });
+                                prevDir = seg.dir;
+                                continue;
+                            }
+                        }
+                        navigationSteps.push({
+                            floor: floorId,
+                            pos: seg.from,
+                            text: `${corridorName.charAt(0).toUpperCase() + corridorName.slice(1)}da düz devam edin.`,
+                            icon: '⬆️', theme: 'normal'
+                        });
+                        prevDir = seg.dir;
+                        continue;
+                    }
+
+                    // === MIDDLE SEGMENTS: corridor walking + turns ===
+                    if (turn) {
+                        const turnDir = turn === 'right' ? 'Sağa' : 'Sola';
+                        const corridorName = getCorridorName(seg.to[0], seg.to[1]);
+                        navigationSteps.push({
+                            floor: floorId,
+                            pos: seg.from,
+                            text: `<b>${turnDir} dönün</b> ve ${corridorName}da <b>~${seg.distM}m</b> ilerleyin.`,
+                            icon: turn === 'right' ? '➡️' : '⬅️', theme: 'normal'
+                        });
+                    } else {
+                        // Straight segment — merge with next turn preview
+                        if (nextSeg) {
+                            const nextTurnType = getTurn(seg.dir, nextSeg.dir);
+                            if (nextTurnType) {
+                                const corridorName = getCorridorName(seg.to[0], seg.to[1]);
+                                const turnDir = nextTurnType === 'right' ? 'sağa' : 'sola';
+                                navigationSteps.push({
+                                    floor: floorId,
+                                    pos: seg.from,
+                                    text: `${corridorName.charAt(0).toUpperCase() + corridorName.slice(1)}da <b>~${seg.distM}m</b> düz ilerleyin, sonra <b>${turnDir} dönün</b>.`,
+                                    icon: '⬆️', theme: 'normal'
+                                });
+                                prevDir = seg.dir;
+                                continue;
+                            }
+                        }
+                    }
+                    prevDir = seg.dir;
+                }
+            }
+
+            if (route.type === 'single') {
+                parsePath(route.path, true, false, route.floor);
+            } else {
+                parsePath(route.path1, false, false, route.startFloor);
+
+                // Stair/Elevator step
+                const portalKey = profile === 'engelli' ? 'asansor' : 'merdiven';
+                const portal = locations[portalKey];
+                const verb = route.endFloor > route.startFloor ? 'yukarı çıkın' : 'aşağı inin';
+                const floorName = route.endFloor === 0 ? 'Zemin Kata' : (route.endFloor === -1 ? '-1. Kata' : route.endFloor + '. Kata');
+
+                if (profile === 'engelli') {
+                    navigationSteps.push({
+                        floor: route.startFloor,
+                        pos: [portal.dx, portal.dy],
+                        text: `<b>Asansöre binin</b> ve <b>${floorName}</b> ${verb}.`,
+                        icon: '🛗', theme: 'warning'
+                    });
+                } else {
+                    navigationSteps.push({
+                        floor: route.startFloor,
+                        pos: [portal.dx, portal.dy],
+                        text: `<b>Merdivenlerden ${verb}</b> ve <b>${floorName}</b> geçin.`,
+                        icon: '🪜', theme: 'warning'
+                    });
+                }
+
+                prevDir = '';
+                parsePath(route.path2, true, true, route.endFloor);
+            }
+
+            currentStepIndex = 0;
+            renderCurrentStep();
+        }
+
+        function renderCurrentStep() {
+            if (navigationSteps.length === 0) return;
+            const step = navigationSteps[currentStepIndex];
+
+            if (currentFloor !== step.floor) {
+                changeFloor(step.floor);
+            } else {
+                drawMap();
+            }
+
+            // Start pulsing animation for position marker
+            startPulseAnimation();
+
+            const isFirst = currentStepIndex === 0;
+            const isLast = currentStepIndex === navigationSteps.length - 1;
+            const box = document.getElementById('instructionBox');
+
+            let themeClass = '';
+            if (step.theme === 'success') themeClass = 'step-success';
+            if (step.theme === 'warning') themeClass = 'step-warning';
+
+            let actionBtn;
+            if (isLast) {
+                actionBtn = `<button class="nav-btn finish-btn" onclick="finishNavigation()">✅ Bitir</button>`;
+            } else {
+                actionBtn = `<button class="nav-btn next-btn" onclick="nextStep()">Sonraki →</button>`;
+            }
+
+            box.innerHTML = `
+                <div class="nav-step-card ${themeClass}">
+                    <div class="step-icon">${step.icon}</div>
+                    <div class="step-content">${step.text}</div>
+                </div>
+                <div class="nav-actions">
+                    <button class="nav-btn" onclick="prevStep()" ${isFirst ? 'disabled' : ''}>← Önceki</button>
+                    <div class="step-dots">Adım ${currentStepIndex + 1} / ${navigationSteps.length}</div>
+                    ${actionBtn}
+                </div>
+            `;
+        }
+
+        function nextStep() {
+            if (currentStepIndex < navigationSteps.length - 1) {
+                currentStepIndex++;
+                renderCurrentStep();
+            }
+        }
+
+        function prevStep() {
+            if (currentStepIndex > 0) {
+                currentStepIndex--;
+                renderCurrentStep();
+            }
+        }
+
+        function finishNavigation() {
+            stopPulseAnimation();
+            activeRoute = null;
+            navigationSteps = [];
+            currentStepIndex = 0;
+            document.getElementById('routeInfoBox').innerHTML = '';
+            document.getElementById('instructionBox').innerHTML = `
+                <div class="nav-step-card step-success">
+                    <div class="step-icon">✅</div>
+                    <div class="step-content">Hedefinize ulaştınız! İyi günler dileriz. 🎉</div>
+                </div>
+            `;
+            expandHeaderControls();
+            drawMap();
+        }
+
+        // ===================================================================
+        //  ROUTE CALCULATION
+        // ===================================================================
+        function calculateRoute() {
+            const startId = document.getElementById('startPoint').value;
+            const endId = document.getElementById('endPoint').value;
+            const profile = document.getElementById('userProfile').value;
+            const insBox = document.getElementById('instructionBox');
+            const infoBox = document.getElementById('routeInfoBox');
+
+            if (startId === endId) {
+                insBox.innerHTML = `
+                    <div class="nav-step-card step-success">
+                        <div class="step-icon">📍</div>
+                        <div class="step-content">Zaten gitmek istediğiniz yerdesiniz!</div>
+                    </div>`;
+                infoBox.innerHTML = '';
+                activeRoute = null;
+                drawMap();
+                return;
+            }
+
+            const s = locations[startId];
+            const e = locations[endId];
+
+            if (s.f === e.f) {
+                activeRoute = { type: 'single', floor: s.f, path: getPath(s, e) };
+            } else {
+                const portalKey = profile === 'engelli' ? 'asansor' : 'merdiven';
+                const p = locations[portalKey];
+                activeRoute = {
+                    type: 'multi',
+                    startFloor: s.f,
+                    endFloor: e.f,
+                    path1: getPath(s, p),
+                    path2: getPath(p, e)
+                };
+            }
+
+            buildNavigationSteps(activeRoute, profile, s, e);
+
+            // Route info cards
+            const stats = getRouteStats(activeRoute, profile);
+            infoBox.innerHTML = `
+                <div class="route-info">
+                    <div class="route-info-item">
+                        <div class="route-info-value">~${stats.distance}m</div>
+                        <div class="route-info-label">Mesafe</div>
+                    </div>
+                    <div class="route-info-item">
+                        <div class="route-info-value">~${stats.time} dk</div>
+                        <div class="route-info-label">Tahmini Süre</div>
+                    </div>
+                </div>
+            `;
+
+            // Collapse header and show summary
+            collapseHeaderControls(s.name, e.name, stats);
+        }
+
+        // ===================================================================
+        //  CANVAS DRAWING — HELPERS
+        // ===================================================================
+        function roundRect(x, y, w, h, r) {
+            r = Math.min(r, Math.min(w, h) / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        }
+
+        function drawMultiLineText(text, x, y, fontSize) {
+            const lines = text.split('\n');
+            const lh = fontSize + 3;
+            const startY = y - ((lines.length - 1) * lh) / 2;
+            lines.forEach((line, i) => ctx.fillText(line, x, startY + i * lh));
+        }
+
+        function resetShadow() {
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 0;
+        }
+
+        // ===================================================================
+        //  CANVAS DRAWING — ROOMS & FEATURES
+        // ===================================================================
+        function drawRoom(x, y, w, h, label, bgColor, borderColor) {
+            bgColor = bgColor || '#ffffff';
+            borderColor = borderColor || '#e2e8f0';
+
+            // Shadow
+            ctx.shadowColor = 'rgba(0,0,0,0.05)';
+            ctx.shadowBlur = 5;
+            ctx.shadowOffsetY = 2;
+
+            ctx.fillStyle = bgColor;
+            roundRect(x, y, w, h, 5);
+            ctx.fill();
+            resetShadow();
+
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = 1.5;
+            roundRect(x, y, w, h, 5);
+            ctx.stroke();
+
+            const fs = w > 150 ? 12 : (w > 80 ? 11 : 10);
+            ctx.fillStyle = '#334155';
+            ctx.font = `600 ${fs}px Inter, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            drawMultiLineText(label, x + w / 2, y + h / 2, fs);
+        }
+
+        function drawStairs(x, y, w, h, label) {
+            ctx.shadowColor = 'rgba(0,0,0,0.05)';
+            ctx.shadowBlur = 5;
+            ctx.shadowOffsetY = 2;
+
+            ctx.fillStyle = '#f1f5f9';
+            roundRect(x, y, w, h, 5);
+            ctx.fill();
+            resetShadow();
+
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.5;
+            roundRect(x, y, w, h, 5);
+            ctx.stroke();
+
+            // Step lines
+            ctx.beginPath();
+            ctx.lineWidth = 0.7;
+            ctx.strokeStyle = '#e2e8f0';
+            for (let i = y + 10; i < y + h - 4; i += 8) {
+                ctx.moveTo(x + 5, i);
+                ctx.lineTo(x + w - 5, i);
+            }
+            ctx.stroke();
+
+            // Label badge
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            roundRect(x + 6, y + h / 2 - 11, w - 12, 22, 4);
+            ctx.fill();
+
+            ctx.fillStyle = '#475569';
+            ctx.font = "600 11px Inter, sans-serif";
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🪜 ' + label, x + w / 2, y + h / 2);
+        }
+
+        function drawElevator(x, y, w, h, label, bgColor) {
+            ctx.shadowColor = 'rgba(0,0,0,0.05)';
+            ctx.shadowBlur = 5;
+            ctx.shadowOffsetY = 2;
+
+            ctx.fillStyle = bgColor;
+            roundRect(x, y, w, h, 5);
+            ctx.fill();
+            resetShadow();
+
+            ctx.strokeStyle = '#a5b4fc';
+            ctx.lineWidth = 1.5;
+            roundRect(x, y, w, h, 5);
+            ctx.stroke();
+
+            // Door line
+            ctx.beginPath();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#c7d2fe';
+            ctx.moveTo(x + w / 2, y + 5);
+            ctx.lineTo(x + w / 2, y + h - 5);
+            ctx.stroke();
+
+            // Label badge
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            roundRect(x + 6, y + h / 2 - 11, w - 12, 22, 4);
+            ctx.fill();
+
+            ctx.fillStyle = '#475569';
+            ctx.font = "600 11px Inter, sans-serif";
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🛗 ' + label, x + w / 2, y + h / 2);
+        }
+
+        // ===================================================================
+        //  CANVAS DRAWING — CORRIDORS
+        // ===================================================================
+        function drawCorridors() {
+            // Subtle corridor fills
+            ctx.fillStyle = 'rgba(241, 245, 249, 0.4)';
+            ctx.fillRect(0, 70, 200, 60);    // Corridor 1
+            ctx.fillRect(0, 250, 200, 60);   // Corridor 2
+            ctx.fillRect(200, 0, 100, 380);  // Main corridor
+
+            // Dashed center lines
+            ctx.setLineDash([5, 4]);
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1;
+
+            ctx.beginPath();
+            ctx.moveTo(0, 100); ctx.lineTo(200, 100);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(0, 280); ctx.lineTo(200, 280);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(250, 0); ctx.lineTo(250, 380);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+
+            // Labels
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = "italic 600 12px Inter, sans-serif";
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('1. Koridor', 100, 100);
+            ctx.fillText('2. Koridor', 100, 280);
+
+            ctx.save();
+            ctx.translate(250, 190);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('Ana Koridor', 0, 0);
+            ctx.restore();
+        }
+
+        // ===================================================================
+        //  CANVAS DRAWING — ROUTE
+        // ===================================================================
+        function renderPath(pathData, isEndPath) {
+            // Glow
+            ctx.shadowColor = 'rgba(99, 102, 241, 0.35)';
+            ctx.shadowBlur = 8;
+            ctx.shadowOffsetY = 2;
+
+            // Path line
+            ctx.beginPath();
+            ctx.lineWidth = 5;
+            ctx.strokeStyle = '#6366f1';
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            ctx.moveTo(pathData[0][0], pathData[0][1]);
+            for (let i = 1; i < pathData.length; i++) {
+                ctx.lineTo(pathData[i][0], pathData[i][1]);
+            }
+            ctx.stroke();
+            resetShadow();
+
+            // Direction arrows on each segment
+            for (let i = 0; i < pathData.length - 1; i++) {
+                const p1 = pathData[i], p2 = pathData[i + 1];
+                const mx = (p1[0] + p2[0]) / 2;
+                const my = (p1[1] + p2[1]) / 2;
+                const angle = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]);
+                const dist = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+                if (dist > 35) {
+                    ctx.save();
+                    ctx.translate(mx, my);
+                    ctx.rotate(angle);
+                    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+                    ctx.beginPath();
+                    ctx.moveTo(5, 0);
+                    ctx.lineTo(-4, -4);
+                    ctx.lineTo(-4, 4);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            // START marker
+            if (!isEndPath) {
+                // Glow ring
+                ctx.fillStyle = 'rgba(79, 70, 229, 0.15)';
+                ctx.beginPath();
+                ctx.arc(pathData[0][0], pathData[0][1], 13, 0, Math.PI * 2);
+                ctx.fill();
+                // Dot
+                ctx.fillStyle = '#4f46e5';
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(pathData[0][0], pathData[0][1], 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Tooltip
+                const labelT = 'Buradasınız';
+                ctx.font = '700 10px Inter, sans-serif';
+                const tw = ctx.measureText(labelT).width;
+                const lx = pathData[0][0] - tw / 2 - 7;
+                const aboveRoom = pathData[0][1] > 40;
+                const ly = aboveRoom ? pathData[0][1] - 30 : pathData[0][1] + 16;
+
+                ctx.fillStyle = 'rgba(79, 70, 229, 0.92)';
+                roundRect(lx, ly, tw + 14, 20, 5);
+                ctx.fill();
+
+                // Arrow
+                ctx.beginPath();
+                if (aboveRoom) {
+                    ctx.moveTo(pathData[0][0] - 4, ly + 20);
+                    ctx.lineTo(pathData[0][0], ly + 24);
+                    ctx.lineTo(pathData[0][0] + 4, ly + 20);
+                } else {
+                    ctx.moveTo(pathData[0][0] - 4, ly);
+                    ctx.lineTo(pathData[0][0], ly - 4);
+                    ctx.lineTo(pathData[0][0] + 4, ly);
+                }
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(79, 70, 229, 0.92)';
+                ctx.fill();
+
+                ctx.fillStyle = '#fff';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(labelT, pathData[0][0], ly + 10);
+            }
+
+            // END marker
+            const last = pathData[pathData.length - 1];
+            const endColor = isEndPath ? '#10b981' : '#f59e0b';
+            const endGlow = isEndPath ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)';
+
+            ctx.fillStyle = endGlow;
+            ctx.beginPath();
+            ctx.arc(last[0], last[1], 13, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = endColor;
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(last[0], last[1], 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // End tooltip (only for final destination)
+            if (isEndPath) {
+                const endId = document.getElementById('endPoint').value;
+                const endName = locations[endId]?.name || 'Hedef';
+                ctx.font = '700 10px Inter, sans-serif';
+                const tw2 = ctx.measureText(endName).width;
+                const lx2 = last[0] - tw2 / 2 - 7;
+                const belowOK = last[1] < 340;
+                const ly2 = belowOK ? last[1] + 16 : last[1] - 30;
+
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.92)';
+                roundRect(lx2, ly2, tw2 + 14, 20, 5);
+                ctx.fill();
+
+                ctx.beginPath();
+                if (belowOK) {
+                    ctx.moveTo(last[0] - 4, ly2);
+                    ctx.lineTo(last[0], ly2 - 4);
+                    ctx.lineTo(last[0] + 4, ly2);
+                } else {
+                    ctx.moveTo(last[0] - 4, ly2 + 20);
+                    ctx.lineTo(last[0], ly2 + 24);
+                    ctx.lineTo(last[0] + 4, ly2 + 20);
+                }
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.92)';
+                ctx.fill();
+
+                ctx.fillStyle = '#fff';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(endName, last[0], ly2 + 10);
+            }
+        }
+
+        // ===================================================================
+        //  MAIN DRAW
+        // ===================================================================
+        function drawMap() {
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, 410, 380);
+
+            // Background
+            ctx.fillStyle = '#fafbfd';
+            ctx.fillRect(0, 0, 410, 380);
+
+            // Corridors
+            drawCorridors();
+
+            // Common elements
+            drawStairs(300, 150, 110, 100, 'Merdiven');
+            drawRoom(300, 250, 110, 60, 'WC', '#eef2ff', '#c7d2fe');
+            drawElevator(300, 310, 110, 70, 'Asansör', '#e0e7ff');
+
+            // Floor rooms
+            if (currentFloor === 1) {
+                drawRoom(0, 0, 100, 70, 'Oda 101', '#f8fafc', '#e2e8f0');
+                drawRoom(100, 0, 100, 70, 'Oda 102', '#f8fafc', '#e2e8f0');
+                drawRoom(0, 130, 100, 60, 'Oda 103', '#f8fafc', '#e2e8f0');
+                drawRoom(100, 130, 100, 60, 'Oda 104', '#f8fafc', '#e2e8f0');
+                drawRoom(0, 190, 100, 60, 'Oda 105', '#f8fafc', '#e2e8f0');
+                drawRoom(100, 190, 100, 60, 'Oda 106', '#f8fafc', '#e2e8f0');
+                drawRoom(0, 310, 100, 70, 'Yoğun\nBakım', '#fef2f2', '#fca5a5');
+                drawRoom(100, 310, 100, 70, 'Ameliyathane', '#f0fdf4', '#86efac');
+                drawRoom(300, 0, 110, 50, 'Hemşire\nOdası', '#fefce8', '#fde68a');
+                drawRoom(300, 50, 110, 50, 'Doktor\nOdası', '#ecfeff', '#a5f3fc');
+                drawRoom(300, 100, 110, 50, 'Bekleme\nAlanı', '#f8fafc', '#e2e8f0');
+            }
+            else if (currentFloor === 0) {
+                drawRoom(0, 0, 100, 70, 'Üroloji', '#eff6ff', '#93c5fd');
+                drawRoom(100, 0, 100, 70, 'Dermatoloji', '#eff6ff', '#93c5fd');
+                drawRoom(0, 130, 100, 60, 'Kardiyoloji', '#fefce8', '#fde68a');
+                drawRoom(100, 130, 100, 60, 'Nöroloji', '#fefce8', '#fde68a');
+                drawRoom(0, 190, 100, 60, 'Endokrin', '#fff7ed', '#fdba74');
+                drawRoom(100, 190, 100, 60, 'Genel\nCerrahi', '#fff7ed', '#fdba74');
+                drawRoom(0, 310, 100, 70, 'Kan Alma', '#fdf2f8', '#f9a8d4');
+                drawRoom(100, 310, 100, 70, 'Kafeterya', '#f0fdfa', '#5eead4');
+                drawRoom(300, 0, 110, 50, 'Resepsiyon', '#f5f3ff', '#c4b5fd');
+                drawRoom(300, 50, 110, 50, 'Giriş', '#ecfdf5', '#6ee7b7');
+                drawRoom(300, 100, 110, 50, 'Çıkış', '#fff1f2', '#fda4af');
+            }
+            else if (currentFloor === -1) {
+                drawRoom(0, 0, 100, 70, 'Radyoloji', '#f5f3ff', '#c4b5fd');
+                drawRoom(100, 0, 100, 70, 'MR', '#f5f3ff', '#c4b5fd');
+                drawRoom(0, 130, 100, 60, 'Tomografi', '#f5f3ff', '#c4b5fd');
+                drawRoom(100, 130, 100, 60, 'Ultrason', '#f5f3ff', '#c4b5fd');
+                drawRoom(0, 190, 200, 60, 'Merkez\nLaboratuvar', '#fdf2f8', '#f9a8d4');
+                drawRoom(0, 310, 100, 70, 'Morg', '#f1f5f9', '#cbd5e1');
+                drawRoom(100, 310, 100, 70, 'Depo', '#f8fafc', '#e2e8f0');
+                drawRoom(300, 0, 110, 50, 'Teknik\nServis', '#fff7ed', '#fdba74');
+                drawRoom(300, 50, 110, 50, 'Arşiv', '#f8fafc', '#e2e8f0');
+                drawRoom(300, 100, 110, 50, 'Güvenlik', '#f8fafc', '#e2e8f0');
+            }
+
+            // Active route
+            if (activeRoute) {
+                if (activeRoute.type === 'single' && currentFloor === activeRoute.floor) {
+                    renderPath(activeRoute.path, true);
+                } else if (activeRoute.type === 'multi') {
+                    if (currentFloor === activeRoute.startFloor) {
+                        renderPath(activeRoute.path1, false);
+                    } else if (currentFloor === activeRoute.endFloor) {
+                        renderPath(activeRoute.path2, true);
+                    }
+                }
+            }
+
+            // Current step position marker
+            if (navigationSteps.length > 0 && navigationSteps[currentStepIndex]) {
+                const step = navigationSteps[currentStepIndex];
+                if (step.pos && step.floor === currentFloor) {
+                    drawCurrentPosition(step.pos[0], step.pos[1]);
+                }
+            }
+        }
+
+        // ===================================================================
+        //  CURRENT POSITION MARKER (pulsing)
+        // ===================================================================
+        let pulsePhase = 0;
+        function startPulseAnimation() {
+            if (positionAnimFrame) cancelAnimationFrame(positionAnimFrame);
+            function animate() {
+                pulsePhase = (Date.now() % 2000) / 2000; // 0..1 cycle every 2s
+                drawMap();
+                if (navigationSteps.length > 0) {
+                    positionAnimFrame = requestAnimationFrame(animate);
+                }
+            }
+            positionAnimFrame = requestAnimationFrame(animate);
+        }
+
+        function stopPulseAnimation() {
+            if (positionAnimFrame) {
+                cancelAnimationFrame(positionAnimFrame);
+                positionAnimFrame = null;
+            }
+        }
+
+        function drawCurrentPosition(x, y) {
+            // Pulsing outer ring
+            const pulse = 0.5 + 0.5 * Math.sin(pulsePhase * Math.PI * 2);
+            const outerR = 10 + pulse * 8;
+            const outerAlpha = 0.3 - pulse * 0.2;
+
+            ctx.fillStyle = `rgba(249, 115, 22, ${outerAlpha})`;
+            ctx.beginPath();
+            ctx.arc(x, y, outerR, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Middle ring
+            ctx.fillStyle = 'rgba(249, 115, 22, 0.25)';
+            ctx.beginPath();
+            ctx.arc(x, y, 10, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Core dot
+            ctx.fillStyle = '#f97316';
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(x, y, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Inner white dot
+            ctx.fillStyle = 'rgba(255,255,255,0.7)';
+            ctx.beginPath();
+            ctx.arc(x - 1.5, y - 1.5, 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // ===================================================================
+        //  KEYBOARD SUPPORT
+        // ===================================================================
+        document.addEventListener('keydown', (e) => {
+            if (navigationSteps.length > 0) {
+                if (e.key === 'ArrowRight') { e.preventDefault(); nextStep(); }
+                else if (e.key === 'ArrowLeft') { e.preventDefault(); prevStep(); }
+            }
+        });
+
+        // ===================================================================
+        //  HEADER COLLAPSE / EXPAND
+        // ===================================================================
+        function collapseHeaderControls(startName, endName, stats) {
+            const header = document.querySelector('.app-header');
+            const controls = document.getElementById('headerControls');
+            const summaryBar = document.getElementById('navSummaryBar');
+            const summaryText = document.getElementById('routeSummaryText');
+
+            header.classList.add('collapsed');
+            controls.classList.add('collapsed');
+            summaryBar.classList.add('visible');
+            summaryText.innerHTML = `📍 ${startName} → 🎯 ${endName} &nbsp;|&nbsp; ~${stats.distance}m · ~${stats.time}dk`;
+        }
+
+        function expandHeaderControls() {
+            const header = document.querySelector('.app-header');
+            const controls = document.getElementById('headerControls');
+            const summaryBar = document.getElementById('navSummaryBar');
+
+            header.classList.remove('collapsed');
+            controls.classList.remove('collapsed');
+            summaryBar.classList.remove('visible');
+        }
+
+        function toggleHeaderControls() {
+            const controls = document.getElementById('headerControls');
+            const header = document.querySelector('.app-header');
+            const summaryBar = document.getElementById('navSummaryBar');
+
+            if (controls.classList.contains('collapsed')) {
+                header.classList.remove('collapsed');
+                controls.classList.remove('collapsed');
+                summaryBar.classList.remove('visible');
+            } else {
+                header.classList.add('collapsed');
+                controls.classList.add('collapsed');
+                summaryBar.classList.add('visible');
+            }
+        }
+
+        // ===================================================================
+        //  INITIALIZATION
+        // ===================================================================
+        window.onload = () => {
+            setupHiDPI();
+            populateDropdowns();
+            // Wait for fonts before drawing
+            document.fonts.ready.then(() => drawMap());
+        };
+
+        window.addEventListener('resize', () => {
+            setupHiDPI();
+            drawMap();
+        });
+    </script>
+</body>
+</html>
